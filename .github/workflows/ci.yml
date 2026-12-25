@@ -1,0 +1,35 @@
+name: CI Firmware Verification
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cc: [ gcc, clang ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain (${{ matrix.cc }})
+        run: |
+          sudo apt-get update
+          if [ "${{ matrix.cc }}" = "clang" ]; then
+            sudo apt-get install -y clang make
+          else
+            sudo apt-get install -y gcc make
+          fi
+
+      - name: Run PIC16F877A register & FSM test suite
+        run: make HOST_CC=${{ matrix.cc }} test
+
+      - name: Build & smoke-test interactive CLI simulator
+        run: |
+          make HOST_CC=${{ matrix.cc }} sim
+          printf '4\nt 5\nd\nd\n4\nt 25\nq\n' | ./build/host/oven_sim
